@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Course extends Model
+{
+    protected $fillable = ['course_code', 'course_name', 'max_seats', 'credits'];
+
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(Enrollment::class, 'course_id');
+    }
+
+    public function sinhViens(): BelongsToMany
+    {
+        return $this->belongsToMany(SinhVien::class, 'enrollments', 'course_id', 'student_id')
+                    ->withPivot('registered_at')
+                    ->withTimestamps();
+    }
+
+    public function enrolledCount(): int
+    {
+        return $this->enrollments()->count();
+    }
+
+    public function hasSeatsAvailable(): bool
+    {
+        return $this->enrolledCount() < $this->max_seats;
+    }
+}
