@@ -17,9 +17,14 @@
     <h4 class="mb-0 fw-bold text-dark">
         <i class="bi bi-list-check me-2 text-primary"></i>Danh Sách Đăng Ký Học Phần
     </h4>
-    <a href="{{ route('enrollments.create') }}" class="btn btn-primary">
-        <i class="bi bi-plus-circle me-1"></i>Đăng ký học phần
-    </a>
+    <div class="d-flex gap-2">
+        <a href="{{ route('assistant.show') }}" class="btn btn-outline-primary">
+            <i class="bi bi-mic-fill me-1"></i>Trợ lý giọng nói
+        </a>
+        <a href="{{ route('enrollments.create') }}" class="btn btn-primary">
+            <i class="bi bi-plus-circle me-1"></i>Đăng ký học phần
+        </a>
+    </div>
 </div>
 
 <div class="card">

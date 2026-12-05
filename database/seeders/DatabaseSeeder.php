@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Course;
+use App\Models\CourseAlias;
 use App\Models\SinhVien;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -12,30 +13,30 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // Tạo tài khoản đăng nhập cho sinh viên làm bài thi
+        // Tạo tài khoản đăng nhập mẫu phục vụ demo
         $user = User::firstOrCreate(
-            ['email' => '0170667@st.huce.edu.vn'],
+            ['email' => 'sinhvien@example.com'],
             [
-                'name'     => 'Nguyễn Huy Huấn',
-                'password' => Hash::make('0170667'),
+                'name'     => 'Sinh Viên Demo',
+                'password' => Hash::make('12345678'),
             ]
         );
 
         // Tạo bản ghi sinh viên tương ứng
         SinhVien::firstOrCreate(
-            ['student_code' => '0170667'],
+            ['student_code' => 'SV202667'],
             [
                 'user_id'   => $user->id,
-                'full_name' => 'Nguyễn Huy Huấn',
-                'email'     => '0170667@st.huce.edu.vn',
+                'full_name' => 'Sinh Viên Demo',
+                'email'     => 'sinhvien@example.com',
             ]
         );
 
         // Tạo thêm một số sinh viên mẫu (không có tài khoản login)
         $sinhViensMau = [
-            ['student_code' => '0170668', 'full_name' => 'Trần Thị Bình', 'email' => '0170668@st.huce.edu.vn'],
-            ['student_code' => '0170669', 'full_name' => 'Lê Văn Cường',  'email' => '0170669@st.huce.edu.vn'],
-            ['student_code' => '0170670', 'full_name' => 'Phạm Thị Dung', 'email' => '0170670@st.huce.edu.vn'],
+            ['student_code' => 'SV202668', 'full_name' => 'Trần Thị Bình', 'email' => 'sv202668@example.com'],
+            ['student_code' => 'SV202669', 'full_name' => 'Lê Văn Cường',  'email' => 'sv202669@example.com'],
+            ['student_code' => 'SV202670', 'full_name' => 'Phạm Thị Dung', 'email' => 'sv202670@example.com'],
         ];
 
         foreach ($sinhViensMau as $sv) {
@@ -56,6 +57,40 @@ class DatabaseSeeder extends Seeder
 
         foreach ($coursesMau as $c) {
             Course::firstOrCreate(['course_code' => $c['course_code']], $c);
+        }
+
+        // Tạo từ điển bí danh mẫu phục vụ trợ lý và đối chứng
+        $aliasesMap = [
+            'INT101' => [['Lập trình căn bản', 'full_name'], ['ltcb', 'abbreviation']],
+            'INT201' => [['Cơ sở dữ liệu', 'full_name'], ['csdl', 'abbreviation']],
+            'INT301' => [['Lập trình Web', 'full_name'], ['lt web', 'abbreviation']],
+            'INT401' => [['Mạng máy tính', 'full_name'], ['mmt', 'abbreviation']],
+            'MATH101' => [['Giải tích 1', 'full_name'], ['gt1', 'abbreviation']],
+            'MATH201' => [['Đại số tuyến tính', 'full_name'], ['dstt', 'abbreviation']],
+            'PHY101' => [['Vật lý đại cương', 'full_name'], ['vldc', 'abbreviation']],
+            'INT501' => [['Trí tuệ nhân tạo', 'full_name'], ['ttnt', 'abbreviation']],
+        ];
+
+        $catalogVersion = config('registration.catalog_version', 'catalog_v1');
+        foreach ($aliasesMap as $code => $items) {
+            $course = Course::where('course_code', $code)->first();
+            if (!$course) {
+                continue;
+            }
+            foreach ($items as [$alias, $type]) {
+                $normalized = mb_strtolower(trim($alias), 'UTF-8');
+                CourseAlias::firstOrCreate(
+                    [
+                        'course_id' => $course->id,
+                        'normalized_alias' => $normalized,
+                        'catalog_version' => $catalogVersion,
+                    ],
+                    [
+                        'alias' => $alias,
+                        'alias_type' => $type,
+                    ]
+                );
+            }
         }
     }
 }

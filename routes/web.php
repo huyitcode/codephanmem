@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\EnrollmentController;
 use Illuminate\Support\Facades\Route;
@@ -11,7 +12,7 @@ Route::get('/login',  [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::post('/logout',[AuthController::class, 'logout'])->name('logout');
 
-// Enrollment (yêu cầu đăng nhập)
+// Enrollment & Assistant (yêu cầu đăng nhập)
 Route::middleware('auth')->group(function () {
     Route::get('/enrollments', [EnrollmentController::class, 'index'])->name('enrollments.index');
 
@@ -20,4 +21,11 @@ Route::middleware('auth')->group(function () {
         Route::get('/enrollments/create', [EnrollmentController::class, 'create'])->name('enrollments.create');
         Route::post('/enrollments',       [EnrollmentController::class, 'store'])->name('enrollments.store');
     });
+
+    // Trợ lý đăng ký học phần bằng giọng nói / văn bản
+    Route::get('/assistant', [AssistantController::class, 'show'])->name('assistant.show');
+    Route::post('/assistant/messages', [AssistantController::class, 'message'])->name('assistant.message');
+    Route::post('/assistant/actions/{id}/confirm', [AssistantController::class, 'confirm'])->name('assistant.confirm');
+    Route::post('/assistant/actions/{id}/cancel', [AssistantController::class, 'cancel'])->name('assistant.cancel');
+    Route::post('/assistant/reset', [AssistantController::class, 'reset'])->name('assistant.reset');
 });

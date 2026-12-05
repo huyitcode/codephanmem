@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'Hệ Thống Đăng Ký Học Phần') - HuanNH_0170667</title>
+    <title>@yield('title', 'Hệ Thống Đăng Ký Học Phần')</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <style>
@@ -52,7 +52,7 @@
     </div>
 
     <footer class="text-center py-3">
-        HuanNH &mdash; MSSV: 0170667 &mdash; Hệ Thống Đăng Ký Học Phần
+        Hệ Thống Đăng Ký Học Phần
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

@@ -22,9 +22,14 @@ class Course extends Model
                     ->withTimestamps();
     }
 
+    public function aliases(): HasMany
+    {
+        return $this->hasMany(CourseAlias::class);
+    }
+
     public function enrolledCount(): int
     {
-        return $this->enrollments()->count();
+        return $this->enrollments_count ?? $this->enrollments()->count();
     }
 
     public function hasSeatsAvailable(): bool

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Đăng Nhập - HuanNH_0170667</title>
+    <title>Đăng Nhập - Hệ Thống Đăng Ký Học Phần</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <style>
@@ -65,7 +65,7 @@
                         </label>
                         <input type="email" name="email" class="form-control @error('email') is-invalid @enderror"
                                placeholder="mssv@st.huce.edu.vn"
-                               value="{{ old('email', '0170667@st.huce.edu.vn') }}" autofocus required>
+                               value="{{ old('email') }}" autofocus required>
                         @error('email')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
@@ -77,7 +77,7 @@
                         </label>
                         <input type="password" name="password" class="form-control"
                                placeholder="Nhập MSSV của bạn"
-                               value="0170667" required>
+                               required>
                     </div>
 
                     <div class="d-flex justify-content-between align-items-center mb-4">
@@ -91,14 +91,9 @@
                         <i class="bi bi-box-arrow-in-right me-2"></i>Đăng nhập
                     </button>
                 </form>
-
-                <div class="mt-3 p-3 bg-light rounded text-secondary small">
-                    <i class="bi bi-info-circle me-1"></i>
-                    <strong>Gợi ý:</strong> Email: <code>0170667@st.huce.edu.vn</code> &mdash; Mật khẩu: <code>0170667</code>
-                </div>
             </div>
         </div>
-        <footer>HuanNH &mdash; MSSV: 0170667</footer>
+        <footer>Hệ Thống Đăng Ký Học Phần</footer>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>

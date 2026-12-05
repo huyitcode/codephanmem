@@ -1,0 +1,8 @@
+{
+  "catalog_version": "catalog_v1",
+  "fuzzy_threshold": 0.78,
+  "margin_threshold": 0.08,
+  "bootstrap_iterations": 2000,
+  "random_seed": 42,
+  "modes": ["B0", "B1", "P", "P-N", "P-M"]
+}

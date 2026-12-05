@@ -19,6 +19,13 @@
 /storage/*.key
 /storage/pail
 /vendor
+/.venv
+/ai_service/.venv
+__pycache__/
+*.pyc
+*.pyo
+/research/results/*.joblib
+/research/audio/
 Homestead.json
 Homestead.yaml
 Thumbs.db

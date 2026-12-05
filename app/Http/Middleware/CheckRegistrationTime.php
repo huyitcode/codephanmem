@@ -2,29 +2,31 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\EnrollmentService;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class CheckRegistrationTime
 {
+    public function __construct(private readonly EnrollmentService $enrollmentService)
+    {
+    }
+
     /**
-     * Chỉ cho phép đăng ký học phần trong giờ hành chính: 07:00 – 17:00.
+     * Chỉ cho phép đăng ký học phần trong giờ hành chính theo cấu hình chung.
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $hour = now()->hour; // 0 - 23
+        $window = $this->enrollmentService->isWithinRegistrationWindow();
 
-        if ($hour < 7 || $hour >= 17) {
-            $message = 'Hệ thống chỉ mở đăng ký học phần trong giờ hành chính từ 07:00 đến 17:00. '
-                     . 'Thời điểm hiện tại: ' . now()->format('H:i') . '.';
-
+        if (!$window['allowed']) {
             if ($request->expectsJson()) {
-                return response()->json(['message' => $message], 403);
+                return response()->json(['message' => $window['message']], 403);
             }
 
             return redirect()->route('enrollments.index')
-                             ->with('time_error', $message);
+                             ->with('time_error', $window['message']);
         }
 
         return $next($request);

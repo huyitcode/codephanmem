@@ -1,0 +1,53 @@
+{
+  "catalog_version": "catalog_v1",
+  "courses": [
+    {
+      "course_code": "INT101",
+      "course_name": "Lập trình căn bản",
+      "credits": 3,
+      "aliases": ["ltcb", "lap trinh can ban"]
+    },
+    {
+      "course_code": "INT201",
+      "course_name": "Cơ sở dữ liệu",
+      "credits": 3,
+      "aliases": ["csdl", "co so du lieu"]
+    },
+    {
+      "course_code": "INT301",
+      "course_name": "Lập trình Web",
+      "credits": 4,
+      "aliases": ["lt web", "lap trinh web", "web"]
+    },
+    {
+      "course_code": "INT401",
+      "course_name": "Mạng máy tính",
+      "credits": 3,
+      "aliases": ["mmt", "mang may tinh"]
+    },
+    {
+      "course_code": "MATH101",
+      "course_name": "Giải tích 1",
+      "credits": 4,
+      "aliases": ["gt1", "giai tich 1", "giai tich mot"]
+    },
+    {
+      "course_code": "MATH201",
+      "course_name": "Đại số tuyến tính",
+      "credits": 3,
+      "aliases": ["dstt", "dai so tuyen tinh"]
+    },
+    {
+      "course_code": "PHY101",
+      "course_name": "Vật lý đại cương",
+      "credits": 3,
+      "aliases": ["vldc", "vat ly dai cuong"]
+    },
+    {
+      "course_code": "INT501",
+      "course_name": "Trí tuệ nhân tạo",
+      "credits": 4,
+      "aliases": ["ttnt", "tri tue nhan tao"]
+    }
+  ]
+}
