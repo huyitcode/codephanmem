@@ -24,9 +24,16 @@
                 <h6 class="mb-0 text-white">
                     <i class="bi bi-chat-dots me-2"></i>Hội thoại trợ lý (Giọng nói &amp; Văn bản)
                 </h6>
-                <button type="button" id="resetBtn" class="btn btn-sm btn-outline-light">
-                    <i class="bi bi-arrow-counterclockwise me-1"></i>Làm mới
-                </button>
+                <div class="d-flex align-items-center gap-2">
+                    <select id="modeSelect" class="form-select form-select-sm" style="width:auto;" title="Chế độ đối chứng NCKH">
+                        <option value="P+Hybrid" selected>P+Hybrid (Đề xuất)</option>
+                        <option value="P">P (Chuẩn hóa + Mơ hồ)</option>
+                        <option value="B1">B1 (Đối chứng Fuzzy)</option>
+                    </select>
+                    <button type="button" id="resetBtn" class="btn btn-sm btn-outline-light">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>Làm mới
+                    </button>
+                </div>
             </div>
             <div class="card-body p-4">
                 <div id="chatLog" class="border rounded p-3 mb-3 bg-light" style="min-height:240px; max-height:420px; overflow-y:auto;">
@@ -200,6 +207,10 @@
         if (data.transcript_raw) {
             extra += `<div class="small text-muted mt-1">Bản chép: <em>${escapeHtml(data.transcript_raw)}</em></div>`;
         }
+        if (Array.isArray(data.citations) && data.citations.length > 0) {
+            const cits = data.citations.map(c => `<span class="badge bg-info text-dark me-1">${escapeHtml(c.source)}</span>`).join('');
+            extra += `<div class="small mt-1">Nguồn quy chế: ${cits}</div>`;
+        }
         if (data.fallback_url) {
             extra += `<div class="mt-1"><a href="${data.fallback_url}" class="btn btn-sm btn-outline-primary">Mở form đăng ký thường</a></div>`;
         }
@@ -234,6 +245,8 @@
     async function sendMessage(payload) {
         const formData = new FormData();
         formData.append('_token', csrf);
+        const modeSelect = document.getElementById('modeSelect');
+        if (modeSelect && modeSelect.value) formData.append('mode', modeSelect.value);
         if (payload.text) formData.append('text', payload.text);
         if (payload.selected_course_code) formData.append('selected_course_code', payload.selected_course_code);
         if (payload.audio) formData.append('audio', payload.audio, 'recording.webm');

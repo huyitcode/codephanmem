@@ -99,4 +99,30 @@ class EnrollmentInvariantTest extends TestCase
         $resOk->assertRedirect(route('enrollments.index'));
         $this->assertDatabaseCount('enrollments', 3);
     }
+
+    public function test_blocks_schedule_conflict_and_missing_prerequisite(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 6, 10, 0, 0, 'Asia/Ho_Chi_Minh'));
+        [$user, $sv] = $this->createStudentUser('0170667');
+
+        $c1 = Course::create(['course_code' => 'INT101', 'course_name' => 'Lập trình căn bản', 'max_seats' => 20, 'credits' => 3, 'schedule_slot' => 'T2_Ca1']);
+        $c2 = Course::create(['course_code' => 'INT102', 'course_name' => 'OOP', 'max_seats' => 20, 'credits' => 3, 'schedule_slot' => 'T2_Ca1']);
+        $c3 = Course::create(['course_code' => 'INT202', 'course_name' => 'HQTCSDL', 'max_seats' => 20, 'credits' => 3, 'schedule_slot' => 'T3_Ca1']);
+        $c4 = Course::create(['course_code' => 'INT201', 'course_name' => 'CSDL', 'max_seats' => 20, 'credits' => 3, 'schedule_slot' => 'T4_Ca1']);
+        $c3->prerequisites()->attach($c4->id);
+
+        // Trùng lịch T2_Ca1
+        $resConflict = $this->actingAs($user)->post(route('enrollments.store'), [
+            'course_ids' => [$c1->id, $c2->id],
+        ]);
+        $resConflict->assertSessionHas('errors_list');
+        $this->assertDatabaseCount('enrollments', 0);
+
+        // Thiếu môn tiên quyết INT201
+        $resPrereq = $this->actingAs($user)->post(route('enrollments.store'), [
+            'course_ids' => [$c3->id],
+        ]);
+        $resPrereq->assertSessionHas('errors_list');
+        $this->assertDatabaseCount('enrollments', 0);
+    }
 }

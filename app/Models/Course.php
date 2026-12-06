@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Course extends Model
 {
-    protected $fillable = ['course_code', 'course_name', 'max_seats', 'credits'];
+    protected $fillable = ['course_code', 'course_name', 'max_seats', 'credits', 'schedule_slot'];
 
     public function enrollments(): HasMany
     {
@@ -25,6 +25,11 @@ class Course extends Model
     public function aliases(): HasMany
     {
         return $this->hasMany(CourseAlias::class);
+    }
+
+    public function prerequisites(): BelongsToMany
+    {
+        return $this->belongsToMany(Course::class, 'course_prerequisites', 'course_id', 'prerequisite_course_id');
     }
 
     public function enrolledCount(): int

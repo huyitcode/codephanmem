@@ -248,17 +248,22 @@ class EnrollmentService
     }
 
     /**
-     * Kiểm tra xung đột từng môn (trùng đăng ký hoặc hết chỗ).
+     * Kiểm tra xung đột từng môn (trùng đăng ký, hết chỗ, trùng lịch học, thiếu tiên quyết).
      */
     private function checkPerCourseConflicts(SinhVien $sv, $courses): array
     {
         $errors = [];
-        foreach ($courses as $course) {
-            $alreadyEnrolled = Enrollment::where('student_id', $sv->id)
-                ->where('course_id', $course->id)
-                ->exists();
+        $existingCourses = $sv->courses()->get();
+        $existingIds = $existingCourses->pluck('id')->all();
+        $usedSlots = $existingCourses
+            ->whereNotNull('schedule_slot')
+            ->mapWithKeys(fn($c) => [$c->schedule_slot => $c])
+            ->all();
 
-            if ($alreadyEnrolled) {
+        $batchIds = $courses->pluck('id')->all();
+
+        foreach ($courses as $course) {
+            if (in_array($course->id, $existingIds, true)) {
                 $errors[] = "Sinh viên {$sv->full_name} đã đăng ký học phần {$course->course_name} ({$course->course_code}) trước đó.";
                 continue;
             }
@@ -266,6 +271,23 @@ class EnrollmentService
             $enrolledCount = Enrollment::where('course_id', $course->id)->count();
             if ($enrolledCount >= $course->max_seats) {
                 $errors[] = "Học phần {$course->course_name} ({$course->course_code}) đã đủ số lượng ({$enrolledCount}/{$course->max_seats} sinh viên).";
+                continue;
+            }
+
+            if ($course->schedule_slot) {
+                if (isset($usedSlots[$course->schedule_slot])) {
+                    $conflict = $usedSlots[$course->schedule_slot];
+                    $errors[] = "Học phần {$course->course_name} ({$course->course_code}) bị trùng lịch ({$course->schedule_slot}) với {$conflict->course_name} ({$conflict->course_code}).";
+                    continue;
+                }
+                $usedSlots[$course->schedule_slot] = $course;
+            }
+
+            $prereqs = $course->prerequisites()->get();
+            foreach ($prereqs as $prereq) {
+                if (!in_array($prereq->id, $existingIds, true) && !in_array($prereq->id, $batchIds, true)) {
+                    $errors[] = "Học phần {$course->course_name} ({$course->course_code}) yêu cầu môn tiên quyết {$prereq->course_name} ({$prereq->course_code}).";
+                }
             }
         }
 

@@ -43,50 +43,32 @@ class DatabaseSeeder extends Seeder
             SinhVien::firstOrCreate(['student_code' => $sv['student_code']], $sv);
         }
 
-        // Tạo học phần mẫu
-        $coursesMau = [
-            ['course_code' => 'INT101', 'course_name' => 'Lập trình căn bản',        'max_seats' => 40, 'credits' => 3],
-            ['course_code' => 'INT201', 'course_name' => 'Cơ sở dữ liệu',            'max_seats' => 35, 'credits' => 3],
-            ['course_code' => 'INT301', 'course_name' => 'Lập trình Web',             'max_seats' => 30, 'credits' => 4],
-            ['course_code' => 'INT401', 'course_name' => 'Mạng máy tính',             'max_seats' => 25, 'credits' => 3],
-            ['course_code' => 'MATH101','course_name' => 'Giải tích 1',               'max_seats' => 50, 'credits' => 4],
-            ['course_code' => 'MATH201','course_name' => 'Đại số tuyến tính',         'max_seats' => 50, 'credits' => 3],
-            ['course_code' => 'PHY101', 'course_name' => 'Vật lý đại cương',          'max_seats' => 45, 'credits' => 3],
-            ['course_code' => 'INT501', 'course_name' => 'Trí tuệ nhân tạo',          'max_seats' => 20, 'credits' => 4],
-        ];
+        // Nạp danh mục 32 học phần chuẩn từ research/catalog_v1.json để đồng bộ 100% giữa Laravel và AI Service
+        $catalogPath = base_path('research/catalog_v1.json');
+        $catalog = json_decode(file_get_contents($catalogPath), true);
+        $catalogVersion = $catalog['catalog_version'] ?? config('registration.catalog_version', 'catalog_v1');
 
-        foreach ($coursesMau as $c) {
-            Course::firstOrCreate(['course_code' => $c['course_code']], $c);
-        }
+        foreach ($catalog['courses'] ?? [] as $c) {
+            $course = Course::firstOrCreate(
+                ['course_code' => $c['course_code']],
+                [
+                    'course_name' => $c['course_name'],
+                    'max_seats'   => $c['max_seats'] ?? 35,
+                    'credits'     => $c['credits'] ?? 3,
+                ]
+            );
 
-        // Tạo từ điển bí danh mẫu phục vụ trợ lý và đối chứng
-        $aliasesMap = [
-            'INT101' => [['Lập trình căn bản', 'full_name'], ['ltcb', 'abbreviation']],
-            'INT201' => [['Cơ sở dữ liệu', 'full_name'], ['csdl', 'abbreviation']],
-            'INT301' => [['Lập trình Web', 'full_name'], ['lt web', 'abbreviation']],
-            'INT401' => [['Mạng máy tính', 'full_name'], ['mmt', 'abbreviation']],
-            'MATH101' => [['Giải tích 1', 'full_name'], ['gt1', 'abbreviation']],
-            'MATH201' => [['Đại số tuyến tính', 'full_name'], ['dstt', 'abbreviation']],
-            'PHY101' => [['Vật lý đại cương', 'full_name'], ['vldc', 'abbreviation']],
-            'INT501' => [['Trí tuệ nhân tạo', 'full_name'], ['ttnt', 'abbreviation']],
-        ];
-
-        $catalogVersion = config('registration.catalog_version', 'catalog_v1');
-        foreach ($aliasesMap as $code => $items) {
-            $course = Course::where('course_code', $code)->first();
-            if (!$course) {
-                continue;
-            }
-            foreach ($items as [$alias, $type]) {
+            $aliases = array_merge([[$c['course_name'], 'full_name']], array_map(fn($a) => [$a, 'abbreviation'], $c['aliases'] ?? []));
+            foreach ($aliases as [$alias, $type]) {
                 $normalized = mb_strtolower(trim($alias), 'UTF-8');
                 CourseAlias::firstOrCreate(
                     [
-                        'course_id' => $course->id,
+                        'course_id'        => $course->id,
                         'normalized_alias' => $normalized,
-                        'catalog_version' => $catalogVersion,
+                        'catalog_version'  => $catalogVersion,
                     ],
                     [
-                        'alias' => $alias,
+                        'alias'      => $alias,
                         'alias_type' => $type,
                     ]
                 );

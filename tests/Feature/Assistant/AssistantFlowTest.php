@@ -165,4 +165,39 @@ class AssistantFlowTest extends TestCase
             ->assertJsonPath('state', 'failed')
             ->assertJsonStructure(['fallback_url']);
     }
+
+    public function test_out_of_scope_queries_rag_and_returns_citations(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 6, 9, 30, 0, 'Asia/Ho_Chi_Minh'));
+        [$user] = $this->setupStudentAndCourses();
+
+        Http::fake([
+            '*/v1/understand/text' => Http::response([
+                'transcript_raw' => 'Chính sách xem trước có hiệu lực bao lâu?',
+                'transcript_normalized' => 'chính sách xem trước có hiệu lực bao lâu',
+                'intent' => 'out_of_scope',
+                'course_codes' => [],
+                'resolution_status' => 'not_applicable',
+                'requires_clarification' => false,
+                'candidates' => [],
+                'catalog_version' => 'catalog_v1',
+                'pipeline_version' => 'proposal_p+hybrid_v1',
+                'timing_ms' => ['asr' => 0, 'nlu' => 5],
+            ], 200),
+            '*/v1/rag/query' => Http::response([
+                'abstained' => false,
+                'answer' => 'Theo Điều 3. Xác nhận và chính sách toàn bộ gói: hiệu lực 5 phút.',
+                'citations' => [['source' => 'Điều 3. Xác nhận và chính sách toàn bộ gói', 'score' => 0.5]],
+            ], 200),
+        ]);
+
+        $res = $this->actingAs($user)->postJson(route('assistant.message'), [
+            'text' => 'Chính sách xem trước có hiệu lực bao lâu?',
+            'mode' => 'P+Hybrid',
+        ]);
+
+        $res->assertOk()
+            ->assertJsonPath('state', 'responded')
+            ->assertJsonCount(1, 'citations');
+    }
 }

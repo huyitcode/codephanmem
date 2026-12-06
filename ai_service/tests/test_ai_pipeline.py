@@ -10,6 +10,11 @@ sys.path.insert(0, str(ROOT_DIR))
 from ai_service.app.catalog import load_catalog
 from ai_service.app.course_resolver import normalize_code_in_context, resolve_courses
 from ai_service.app.intent import IntentClassifier
+from ai_service.app.phonetic_vi import phonetic_similarity
+from ai_service.app.rag import RegulationRagEngine
+from ai_service.app.recorder import get_speaker_tasks
+from research.scripts.analyze_and_plot import compute_risk_coverage, mcnemar_test, summarize_errors
+from research.scripts.train_intent_model import expected_calibration_error
 from research.scripts.validate_manifest import validate_manifest
 
 
@@ -75,6 +80,47 @@ class AiPipelineTest(unittest.TestCase):
             self.assertTrue(any("Rò rỉ người nói" in e for e in errs))
         finally:
             tmp_path.unlink(missing_ok=True)
+
+    def test_vietnamese_phonetic_and_hybrid_resolver(self):
+        sim = phonetic_similarity("cơ xở dữ liệu", "cơ sở dữ liệu")
+        self.assertGreaterEqual(sim, 0.90)
+        res = resolve_courses("đăng ký cơ xở dữ liệu", self.catalog, mode="P+Hybrid")
+        self.assertEqual(res["course_codes"], ["INT201"])
+        self.assertFalse(res["requires_clarification"])
+
+    def test_calibrated_intent_returns_entropy_and_abstention_flag(self):
+        pred = self.clf.predict("đăng ký cho tôi cơ sở dữ liệu", abstain_threshold=0.99)
+        self.assertIn("entropy", pred)
+        self.assertIn("abstained", pred)
+
+    def test_statistical_analysis_mcnemar_and_risk_coverage(self):
+        mc = mcnemar_test([True, True, True, False], [True, False, False, False])
+        self.assertEqual(mc["b"], 2)
+        self.assertEqual(mc["c"], 0)
+        rc = compute_risk_coverage([0.9, 0.8, 0.4, 0.2], [True, True, False, False])
+        self.assertGreaterEqual(rc["aurc"], 0.0)
+        errs = summarize_errors(
+            [{"intent": "register_courses", "course_codes": ["INT201", "INT401"], "resolution_status": "resolved"}],
+            [{"intent": "register_courses", "course_codes": ["INT201"], "requires_clarification": False}],
+        )
+        self.assertEqual(errs.get("multi_course_error"), 1)
+
+    def test_grounded_rag_cites_source_and_abstains_on_unrelated(self):
+        rag = RegulationRagEngine()
+        res_ok = rag.query("Mấy giờ hệ thống mở cổng đăng ký?")
+        self.assertFalse(res_ok["abstained"])
+        self.assertTrue(len(res_ok["citations"]) >= 1)
+
+        res_abs = rag.query("Giá vé xe buýt tháng này là bao nhiêu?")
+        self.assertTrue(res_abs["abstained"])
+        self.assertEqual(res_abs["citations"], [])
+
+    def test_recorder_tasks_and_ece_helper(self):
+        tasks = get_speaker_tasks("spk001")
+        self.assertEqual(len(tasks), 24)
+        self.assertTrue(tasks[0]["has_audio"])
+        ece = expected_calibration_error([0.9, 0.8], [True, True])
+        self.assertGreaterEqual(ece, 0.0)
 
 
 if __name__ == "__main__":

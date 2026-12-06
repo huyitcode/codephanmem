@@ -44,6 +44,7 @@ class AssistantController extends Controller
             'text' => ['nullable', 'string', 'max:500'],
             'audio' => ['nullable', 'file', 'max:10240'],
             'selected_course_code' => ['nullable', 'string', 'max:20'],
+            'mode' => ['nullable', 'string', 'in:B0,B1,P,P+Hybrid'],
         ]);
 
         $inputMode = $request->hasFile('audio') ? 'audio' : 'text';
@@ -373,9 +374,21 @@ class AssistantController extends Controller
                 ];
 
             default:
+                $queryText = $aiResult['transcript_raw'] ?? '';
+                $ragRes = $this->callRagService($queryText);
+                if ($ragRes && empty($ragRes['abstained'])) {
+                    return $base + [
+                        'state' => 'responded',
+                        'reply' => $ragRes['answer'],
+                        'citations' => $ragRes['citations'] ?? [],
+                        'pipeline_version' => $aiResult['pipeline_version'] ?? null,
+                    ];
+                }
+
                 return $base + [
                     'state' => 'responded',
-                    'reply' => 'Yêu cầu nằm ngoài phạm vi hỗ trợ. Trợ lý hiện hỗ trợ: đăng ký học phần, kiểm tra chỗ trống, xem danh sách đã đăng ký, hỏi giới hạn tín chỉ và giờ mở đăng ký.',
+                    'reply' => 'Yêu cầu nằm ngoài phạm vi hỗ trợ. Trợ lý hiện hỗ trợ: đăng ký học phần, kiểm tra chỗ trống, xem danh sách đã đăng ký, hỏi giới hạn tín chỉ, giờ mở đăng ký và quy chế mẫu.',
+                    'pipeline_version' => $aiResult['pipeline_version'] ?? null,
                 ];
         }
     }
@@ -385,22 +398,31 @@ class AssistantController extends Controller
         $baseUrl = rtrim((string) config('registration.assistant.ai_service_url'), '/');
         $timeout = (int) config('registration.assistant.ai_service_timeout', 30);
         $catalogVersion = (string) config('registration.catalog_version', 'catalog_v1');
+        $mode = $request->input('mode');
 
         try {
             if ($inputMode === 'audio') {
                 $file = $request->file('audio');
+                $multipart = [
+                    'catalog_version' => $catalogVersion,
+                    'context_json' => json_encode($context),
+                ];
+                if ($mode) {
+                    $multipart['mode'] = $mode;
+                }
                 $response = Http::timeout($timeout)
                     ->attach('audio', file_get_contents($file->getRealPath()), $file->getClientOriginalName() ?: 'recording.webm')
-                    ->post("{$baseUrl}/v1/understand/audio", [
-                        'catalog_version' => $catalogVersion,
-                        'context_json' => json_encode($context),
-                    ]);
+                    ->post("{$baseUrl}/v1/understand/audio", $multipart);
             } else {
-                $response = Http::timeout($timeout)->post("{$baseUrl}/v1/understand/text", [
+                $payload = [
                     'text' => $request->input('text'),
                     'catalog_version' => $catalogVersion,
                     'context' => $context,
-                ]);
+                ];
+                if ($mode) {
+                    $payload['mode'] = $mode;
+                }
+                $response = Http::timeout($timeout)->post("{$baseUrl}/v1/understand/text", $payload);
             }
 
             if (!$response->successful()) {
@@ -415,6 +437,24 @@ class AssistantController extends Controller
             return ['ok' => true, 'data' => $data];
         } catch (\Throwable $e) {
             return ['ok' => false, 'message' => 'Không kết nối được dịch vụ AI. Bạn vẫn có thể sử dụng form đăng ký thông thường.'];
+        }
+    }
+
+    private function callRagService(string $question): ?array
+    {
+        if (trim($question) === '') {
+            return null;
+        }
+        $baseUrl = rtrim((string) config('registration.assistant.ai_service_url'), '/');
+        $timeout = (int) config('registration.assistant.ai_service_timeout', 30);
+        try {
+            $res = Http::timeout($timeout)->post("{$baseUrl}/v1/rag/query", [
+                'question' => $question,
+                'top_k' => 2,
+            ]);
+            return $res->successful() ? $res->json() : null;
+        } catch (\Throwable $e) {
+            return null;
         }
     }
 

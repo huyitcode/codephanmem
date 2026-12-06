@@ -1,53 +1,37 @@
 {
   "catalog_version": "catalog_v1",
   "courses": [
-    {
-      "course_code": "INT101",
-      "course_name": "Lập trình căn bản",
-      "credits": 3,
-      "aliases": ["ltcb", "lap trinh can ban"]
-    },
-    {
-      "course_code": "INT201",
-      "course_name": "Cơ sở dữ liệu",
-      "credits": 3,
-      "aliases": ["csdl", "co so du lieu"]
-    },
-    {
-      "course_code": "INT301",
-      "course_name": "Lập trình Web",
-      "credits": 4,
-      "aliases": ["lt web", "lap trinh web", "web"]
-    },
-    {
-      "course_code": "INT401",
-      "course_name": "Mạng máy tính",
-      "credits": 3,
-      "aliases": ["mmt", "mang may tinh"]
-    },
-    {
-      "course_code": "MATH101",
-      "course_name": "Giải tích 1",
-      "credits": 4,
-      "aliases": ["gt1", "giai tich 1", "giai tich mot"]
-    },
-    {
-      "course_code": "MATH201",
-      "course_name": "Đại số tuyến tính",
-      "credits": 3,
-      "aliases": ["dstt", "dai so tuyen tinh"]
-    },
-    {
-      "course_code": "PHY101",
-      "course_name": "Vật lý đại cương",
-      "credits": 3,
-      "aliases": ["vldc", "vat ly dai cuong"]
-    },
-    {
-      "course_code": "INT501",
-      "course_name": "Trí tuệ nhân tạo",
-      "credits": 4,
-      "aliases": ["ttnt", "tri tue nhan tao"]
-    }
+    {"course_code": "INT101", "course_name": "Lập trình căn bản", "credits": 3, "max_seats": 40, "aliases": ["ltcb", "lap trinh can ban"]},
+    {"course_code": "INT102", "course_name": "Lập trình hướng đối tượng", "credits": 3, "max_seats": 40, "aliases": ["lthdt", "oop", "huong doi tuong"]},
+    {"course_code": "INT103", "course_name": "Lập trình Python", "credits": 3, "max_seats": 35, "aliases": ["python", "lt python"]},
+    {"course_code": "INT104", "course_name": "Cấu trúc dữ liệu và giải thuật", "credits": 4, "max_seats": 40, "aliases": ["ctdl", "ctdlgt", "cau truc du lieu"]},
+    {"course_code": "INT201", "course_name": "Cơ sở dữ liệu", "credits": 3, "max_seats": 35, "aliases": ["csdl", "co so du lieu"]},
+    {"course_code": "INT202", "course_name": "Hệ quản trị cơ sở dữ liệu", "credits": 3, "max_seats": 30, "aliases": ["hqtcsdl", "he quan tri csdl"]},
+    {"course_code": "INT203", "course_name": "Phân tích và thiết kế hệ thống", "credits": 3, "max_seats": 35, "aliases": ["pttkht", "phan tich thiet ke he thong"]},
+    {"course_code": "INT301", "course_name": "Lập trình Web", "credits": 4, "max_seats": 30, "aliases": ["lt web", "lap trinh web", "web"]},
+    {"course_code": "INT302", "course_name": "Lập trình thiết bị di động", "credits": 3, "max_seats": 30, "aliases": ["lt di dong", "mobile", "lap trinh mobile"]},
+    {"course_code": "INT303", "course_name": "Công nghệ phần mềm", "credits": 3, "max_seats": 35, "aliases": ["cnpm", "cong nghe phan mem"]},
+    {"course_code": "INT304", "course_name": "Kiểm thử phần mềm", "credits": 3, "max_seats": 30, "aliases": ["ktpm", "kiem thu phan mem"]},
+    {"course_code": "INT401", "course_name": "Mạng máy tính", "credits": 3, "max_seats": 25, "aliases": ["mmt", "mang may tinh"]},
+    {"course_code": "INT402", "course_name": "An toàn và bảo mật thông tin", "credits": 3, "max_seats": 30, "aliases": ["atbmtt", "an toan thong tin", "bao mat"]},
+    {"course_code": "INT403", "course_name": "Hệ điều hành", "credits": 3, "max_seats": 40, "aliases": ["hdh", "he dieu hanh"]},
+    {"course_code": "INT404", "course_name": "Kiến trúc máy tính", "credits": 3, "max_seats": 40, "aliases": ["ktmt", "kien truc may tinh"]},
+    {"course_code": "INT501", "course_name": "Trí tuệ nhân tạo", "credits": 4, "max_seats": 20, "aliases": ["ttnt", "tri tue nhan tao"]},
+    {"course_code": "INT502", "course_name": "Học máy", "credits": 3, "max_seats": 25, "aliases": ["machine learning", "hoc may"]},
+    {"course_code": "INT503", "course_name": "Xử lý ngôn ngữ tự nhiên", "credits": 3, "max_seats": 25, "aliases": ["xlnntn", "nlp", "xu ly ngon ngu tu nhien"]},
+    {"course_code": "INT504", "course_name": "Thị giác máy tính", "credits": 3, "max_seats": 25, "aliases": ["tgmt", "computer vision", "thi giac may tinh"]},
+    {"course_code": "INT505", "course_name": "Khoa học dữ liệu", "credits": 3, "max_seats": 30, "aliases": ["khdl", "data science", "khoa hoc du lieu"]},
+    {"course_code": "INT506", "course_name": "Điện toán đám mây", "credits": 3, "max_seats": 30, "aliases": ["dtdm", "cloud computing", "dien toan dam may"]},
+    {"course_code": "MATH101", "course_name": "Giải tích 1", "credits": 4, "max_seats": 50, "aliases": ["gt1", "giai tich 1", "giai tich mot"]},
+    {"course_code": "MATH102", "course_name": "Giải tích 2", "credits": 4, "max_seats": 50, "aliases": ["gt2", "giai tich 2", "giai tich hai"]},
+    {"course_code": "MATH201", "course_name": "Đại số tuyến tính", "credits": 3, "max_seats": 50, "aliases": ["dstt", "dai so tuyen tinh"]},
+    {"course_code": "MATH202", "course_name": "Xác suất thống kê", "credits": 3, "max_seats": 45, "aliases": ["xstk", "xac suat thong ke"]},
+    {"course_code": "MATH203", "course_name": "Toán rời rạc", "credits": 3, "max_seats": 45, "aliases": ["trr", "toan roi rac"]},
+    {"course_code": "PHY101", "course_name": "Vật lý đại cương", "credits": 3, "max_seats": 45, "aliases": ["vldc", "vat ly dai cuong"]},
+    {"course_code": "PHY102", "course_name": "Vật lý kỹ thuật", "credits": 3, "max_seats": 40, "aliases": ["vlkt", "vat ly ky thuat"]},
+    {"course_code": "ENG101", "course_name": "Tiếng Anh cơ bản 1", "credits": 3, "max_seats": 35, "aliases": ["tacb1", "tieng anh 1"]},
+    {"course_code": "ENG102", "course_name": "Tiếng Anh chuyên ngành CNTT", "credits": 3, "max_seats": 35, "aliases": ["tacn", "tieng anh chuyen nganh"]},
+    {"course_code": "GEN101", "course_name": "Kỹ năng mềm và giao tiếp", "credits": 2, "max_seats": 50, "aliases": ["knm", "ky nang mem"]},
+    {"course_code": "GEN102", "course_name": "Phương pháp nghiên cứu khoa học", "credits": 2, "max_seats": 50, "aliases": ["ppnckh", "nghien cuu khoa hoc"]}
   ]
 }
