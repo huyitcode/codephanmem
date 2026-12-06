@@ -4,15 +4,19 @@ import time
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel
 
+from .active_learning import log_correction
 from .asr import AsrEngine
 from .catalog import load_catalog
 from .course_resolver import resolve_courses
 from .intent import IntentClassifier
+from .joint_slu import JointMultiIntentSlu
 from .rag import RegulationRagEngine
+from .recommender import CourseRecommender
 from .recorder import router as recorder_router
+from .streaming_voice import synthesize_vietnamese_mp3
 
 MODEL_PATH = Path(os.getenv("INTENT_MODEL_PATH", Path(__file__).resolve().parents[2] / "research" / "results" / "intent_model.joblib"))
 ASR_MODEL_SIZE = os.getenv("ASR_MODEL_SIZE", "base")
@@ -25,11 +29,37 @@ catalog_data = load_catalog()
 intent_clf = IntentClassifier(MODEL_PATH if MODEL_PATH.exists() else None)
 asr_engine = AsrEngine(model_size=ASR_MODEL_SIZE)
 rag_engine = RegulationRagEngine()
+joint_slu = JointMultiIntentSlu(catalog_data, intent_clf)
+recommender = CourseRecommender(catalog_data)
 
 
 class RagQueryRequest(BaseModel):
     question: str
     top_k: int = 2
+
+
+class MultiSluRequest(BaseModel):
+    text: str
+    mode: str = "P+Hybrid"
+
+
+class RecommendRequest(BaseModel):
+    passed_codes: list[str] = []
+    enrolled_codes: list[str] = []
+    focus_query: str = ""
+    max_credits: int = 18
+    top_k: int = 5
+
+
+class TtsRequest(BaseModel):
+    text: str
+
+
+class CorrectionRequest(BaseModel):
+    transcript_raw: str
+    transcript_corrected: str
+    intent: str | None = None
+    course_codes: list[str] = []
 
 
 class UnderstandTextRequest(BaseModel):
@@ -98,6 +128,45 @@ def query_regulation(req: RagQueryRequest) -> dict[str, Any]:
     if not req.question or not req.question.strip():
         raise HTTPException(status_code=422, detail="Câu hỏi rỗng.")
     return rag_engine.query(req.question, top_k=req.top_k)
+
+
+@app.post("/v1/slu/multi")
+def understand_multi_intent(req: MultiSluRequest) -> dict[str, Any]:
+    if not req.text or not req.text.strip():
+        raise HTTPException(status_code=422, detail="Văn bản đầu vào rỗng.")
+    return joint_slu.understand_compound(req.text, mode=req.mode)
+
+
+@app.post("/v1/recommend")
+def recommend_courses(req: RecommendRequest) -> dict[str, Any]:
+    return recommender.recommend(
+        passed_codes=req.passed_codes,
+        enrolled_codes=req.enrolled_codes,
+        focus_query=req.focus_query,
+        max_credits=req.max_credits,
+        top_k=req.top_k,
+    )
+
+
+@app.post("/v1/tts")
+def text_to_speech(req: TtsRequest):
+    if not req.text or not req.text.strip():
+        raise HTTPException(status_code=422, detail="Văn bản TTS rỗng.")
+    try:
+        mp3_bytes = synthesize_vietnamese_mp3(req.text)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return Response(content=mp3_bytes, media_type="audio/mpeg")
+
+
+@app.post("/v1/active-learning/correction")
+def record_correction(req: CorrectionRequest) -> dict[str, Any]:
+    return log_correction(
+        transcript_raw=req.transcript_raw,
+        transcript_corrected=req.transcript_corrected,
+        intent=req.intent,
+        course_codes=req.course_codes,
+    )
 
 
 @app.post("/v1/understand/audio")

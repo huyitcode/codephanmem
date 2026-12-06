@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\Course;
+use App\Models\CourseSection;
 use App\Models\Enrollment;
 use App\Models\SinhVien;
+use App\Models\Waitlist;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -292,5 +294,100 @@ class EnrollmentService
         }
 
         return $errors;
+    }
+
+    /**
+     * Hủy học phần và tự động đôn sinh viên đầu hàng đợi (Waitlist) nếu có lớp mở tương ứng.
+     */
+    public function dropCourseAndPromoteWaitlist(SinhVien $sv, int $courseId): array
+    {
+        return DB::transaction(function () use ($sv, $courseId) {
+            $enrollment = Enrollment::where('student_id', $sv->id)
+                ->where('course_id', $courseId)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$enrollment) {
+                return ['ok' => false, 'message' => 'Sinh viên chưa đăng ký học phần này.'];
+            }
+
+            $enrollment->delete();
+
+            // Kiểm tra hàng đợi cho lớp học phần tương ứng
+            $promotedStudentId = null;
+            $sectionIds = CourseSection::where('course_id', $courseId)->pluck('id');
+            if ($sectionIds->isNotEmpty()) {
+                $nextWait = Waitlist::whereIn('course_section_id', $sectionIds)
+                    ->where('status', 'waiting')
+                    ->orderBy('position')
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($nextWait) {
+                    $already = Enrollment::where('student_id', $nextWait->student_id)
+                        ->where('course_id', $courseId)
+                        ->exists();
+                    if (!$already) {
+                        Enrollment::create([
+                            'student_id' => $nextWait->student_id,
+                            'course_id' => $courseId,
+                            'registered_at' => now(),
+                        ]);
+                        $nextWait->update(['status' => 'promoted']);
+                        $promotedStudentId = $nextWait->student_id;
+                    }
+                }
+            }
+
+            return [
+                'ok' => true,
+                'dropped_course_id' => $courseId,
+                'promoted_student_id' => $promotedStudentId,
+            ];
+        });
+    }
+
+    /**
+     * Đổi học phần nguyên tử (atomic swap) trong transaction.
+     */
+    public function swapCourse(SinhVien $sv, int $fromCourseId, int $toCourseId): array
+    {
+        return DB::transaction(function () use ($sv, $fromCourseId, $toCourseId) {
+            $drop = $this->dropCourseAndPromoteWaitlist($sv, $fromCourseId);
+            if (!$drop['ok']) {
+                return ['ok' => false, 'errors' => [$drop['message']]];
+            }
+
+            $reg = $this->registerAllOrNothing($sv, [$toCourseId]);
+            if (!$reg['ok']) {
+                throw new \RuntimeException(implode(' ', $reg['errors']));
+            }
+
+            return [
+                'ok' => true,
+                'dropped_course_id' => $fromCourseId,
+                'enrolled' => $reg['enrolled'],
+            ];
+        });
+    }
+
+    /**
+     * Tham gia hàng đợi khi lớp học phần đã đầy.
+     */
+    public function joinWaitlist(SinhVien $sv, CourseSection $section): Waitlist
+    {
+        return DB::transaction(function () use ($sv, $section) {
+            $maxPos = (int) Waitlist::where('course_section_id', $section->id)
+                ->where('status', 'waiting')
+                ->max('position');
+
+            return Waitlist::create([
+                'semester_id' => $section->semester_id,
+                'course_section_id' => $section->id,
+                'student_id' => $sv->id,
+                'position' => $maxPos + 1,
+                'status' => 'waiting',
+            ]);
+        });
     }
 }

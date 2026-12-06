@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\SemesterAdminController;
 use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\EnrollmentController;
@@ -28,4 +29,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/assistant/actions/{id}/confirm', [AssistantController::class, 'confirm'])->name('assistant.confirm');
     Route::post('/assistant/actions/{id}/cancel', [AssistantController::class, 'cancel'])->name('assistant.cancel');
     Route::post('/assistant/reset', [AssistantController::class, 'reset'])->name('assistant.reset');
+
+    // Quản trị & Cố vấn học tập (RBAC)
+    Route::middleware('role:advisor,admin')->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/semesters', [SemesterAdminController::class, 'index'])->name('semesters.index');
+        Route::post('/semesters', [SemesterAdminController::class, 'storeSemester'])->name('semesters.store');
+        Route::post('/semesters/{semester}/toggle', [SemesterAdminController::class, 'toggleRegistration'])->name('semesters.toggle');
+        Route::post('/courses/import', [SemesterAdminController::class, 'importCourses'])->name('courses.import');
+    });
 });

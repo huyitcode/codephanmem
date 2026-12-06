@@ -1,0 +1,54 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: course_registration
+      MYSQL_USER: laravel
+      MYSQL_PASSWORD: secret
+      MYSQL_ROOT_PASSWORD: rootsecret
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  ai_service:
+    build:
+      context: .
+      dockerfile: docker/ai.Dockerfile
+    environment:
+      PIPELINE_MODE: P+Hybrid
+      ASR_MODEL_SIZE: base
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./research:/app/research
+
+  web:
+    image: php:8.2-cli
+    working_dir: /var/www/html
+    command: php artisan serve --host=0.0.0.0 --port=8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./:/var/www/html
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: course_registration
+      DB_USERNAME: laravel
+      DB_PASSWORD: secret
+      REDIS_HOST: redis
+      AI_SERVICE_URL: http://ai_service:8001
+    depends_on:
+      - mysql
+      - redis
+      - ai_service
+
+volumes:
+  mysql_data:
