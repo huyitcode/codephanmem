@@ -96,6 +96,15 @@ class AssistantController extends Controller
         $resolutionStatus = $aiResult['resolution_status'] ?? 'not_applicable';
         $requiresClarification = (bool) ($aiResult['requires_clarification'] ?? false);
         $candidates = array_slice($aiResult['candidates'] ?? [], 0, 3);
+        if (($context['pending_intent'] ?? null) !== $intent) {
+            $context = [];
+        }
+        if ($inputMode === 'audio' && trim($aiResult['transcript_raw'] ?? '') === '') {
+            $this->logEvent($request, $user->id, 'audio', null, 'missing', 'failed',
+                $aiResult['timing_ms']['asr'] ?? null, 0, (int) round((microtime(true) - $startedAt) * 1000),
+                $aiResult['pipeline_version'] ?? null);
+            return response()->json(['state' => 'failed', 'reply' => 'Chưa nghe rõ lời nói. Hãy ghi âm lại hoặc nhập văn bản.']);
+        }
         $courseCodes = array_values(array_unique(array_merge(
             $context['resolved_codes'] ?? [],
             $aiResult['course_codes'] ?? []
@@ -198,7 +207,10 @@ class AssistantController extends Controller
                 return ['http_status' => 409, 'body' => ['state' => 'failed', 'reply' => 'Trạng thái yêu cầu không hợp lệ để xác nhận.']];
             }
 
-            $sinhVien = $actionRequest->sinhVien;
+            $sinhVien = $user->sinhVien;
+            if (!$sinhVien || (int) $sinhVien->id !== (int) $actionRequest->student_id) {
+                return ['http_status' => 403, 'body' => ['state' => 'failed', 'reply' => 'Hồ sơ sinh viên đã thay đổi.']];
+            }
             $result = $this->enrollmentService->registerAllOrNothing($sinhVien, $actionRequest->course_ids);
 
             if (!$result['ok']) {
@@ -242,8 +254,11 @@ class AssistantController extends Controller
             return response()->json(['state' => 'failed', 'reply' => 'Không tìm thấy yêu cầu hợp lệ.'], 403);
         }
 
-        if ($actionRequest->status === 'preview_ready') {
-            $actionRequest->update(['status' => 'cancelled']);
+        $cancelled = AssistantActionRequest::whereKey($id)->where('user_id', $user->id)
+            ->where('status', 'preview_ready')->where('expires_at', '>', now())
+            ->update(['status' => 'cancelled']);
+        if (!$cancelled) {
+            return response()->json(['state' => 'failed', 'reply' => 'Không thể hủy. Hãy kiểm tra danh sách đã đăng ký.'], 409);
         }
 
         return response()->json([

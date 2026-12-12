@@ -74,7 +74,7 @@ def classify_error_taxonomy(record: dict[str, Any], pred: dict[str, Any]) -> str
     true_codes = set(record.get("course_codes", []))
     pred_codes = set(pred.get("course_codes", []))
 
-    if record.get("resolution_status") == "ambiguous":
+    if record.get("resolution_status") in ("ambiguous", "missing"):
         return None if pred.get("requires_clarification") else "ambiguity_error"
 
     if record.get("resolution_status") == "unknown_course":

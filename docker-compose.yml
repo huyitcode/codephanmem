@@ -24,7 +24,7 @@ services:
       PIPELINE_MODE: P+Hybrid
       ASR_MODEL_SIZE: base
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
     volumes:
       - ./research:/app/research
 

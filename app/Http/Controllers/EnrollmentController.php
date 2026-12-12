@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Course;
-use App\Models\SinhVien;
 use App\Services\EnrollmentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,15 +15,16 @@ class EnrollmentController extends Controller
 
     public function index()
     {
-        $sinhViens = SinhVien::with(['courses'])->get();
+        $sinhViens = Auth::user()->sinhVien()->with('courses')->get();
         return view('enrollments.index', compact('sinhViens'));
     }
 
     public function create()
     {
-        $sinhViens = SinhVien::with(['courses'])->orderBy('student_code')->get();
+        $student = Auth::user()->sinhVien;
+        $limits = $student ? $this->enrollmentService->getLimitsForStudent($student) : null;
         $courses   = Course::withCount('enrollments')->orderBy('course_code')->get();
-        return view('enrollments.create', compact('sinhViens', 'courses'));
+        return view('enrollments.create', compact('student', 'limits', 'courses'));
     }
 
     public function store(Request $request)
@@ -37,14 +37,12 @@ class EnrollmentController extends Controller
             'course_ids.min'      => 'Vui lòng chọn ít nhất một học phần.',
         ]);
 
-        if ($request->filled('student_id')) {
-            $sinhVien = SinhVien::findOrFail($request->student_id);
-        } else {
-            $sinhVien = Auth::user()->sinhVien;
-            if (!$sinhVien) {
-                return back()->withErrors(['student_id' => 'Tài khoản đăng nhập chưa được liên kết với hồ sơ sinh viên.']);
-            }
+        $sinhVien = Auth::user()->sinhVien;
+        if (!$sinhVien) {
+            return back()->withErrors(['student_id' => 'Tài khoản chưa liên kết hồ sơ sinh viên.']);
         }
+        abort_if($request->filled('student_id') && $request->input('student_id') !== $sinhVien->id
+            && $request->input('student_id') !== (string) $sinhVien->id, 403);
 
         $result = $this->enrollmentService->registerAllOrNothing($sinhVien, $request->course_ids);
 

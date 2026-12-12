@@ -1,0 +1,12 @@
+.git
+.env
+vendor
+node_modules
+ai_service/.venv
+**/__pycache__
+research/audio
+research/private
+research/results
+research/manifests/recordings*.jsonl
+database/*.sqlite
+storage

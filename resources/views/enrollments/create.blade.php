@@ -36,10 +36,10 @@
         @if(session('errors_list') && count(session('errors_list')) > 0)
             <div class="alert alert-warning">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                <strong>Một số học phần không được đăng ký:</strong>
+                <strong>Không thể đăng ký gói học phần:</strong>
                 <ul class="mb-0 mt-1">
                     @foreach(session('errors_list') as $err)
-                        <li>{!! $err !!}</li>
+                        <li>{{ $err }}</li>
                     @endforeach
                 </ul>
             </div>
@@ -65,46 +65,15 @@
                 <form method="POST" action="{{ route('enrollments.store') }}" id="enrollForm">
                     @csrf
 
-                    {{-- Chọn sinh viên --}}
-                    <div class="mb-4">
-                        <label class="form-label fw-semibold">
-                            <i class="bi bi-person me-1 text-primary"></i>Sinh viên
-                            <span class="text-muted fw-normal small">(để trống = sinh viên đang đăng nhập)</span>
-                        </label>
-                        <select name="student_id" id="studentSelect" class="form-select">
-                            <option value="">-- Sinh viên đang đăng nhập ({{ Auth::user()->name }}) --</option>
-                            @foreach($sinhViens as $sv)
-                                @php
-                                    $khoa = (int) substr($sv->student_code, -2);
-                                    $maxCr = (int) floor($khoa / 10) + 15;
-                                    $maxCo = ($khoa % 3) + 2;
-                                    $usedCr = $sv->courses->sum('credits');
-                                @endphp
-                                <option value="{{ $sv->id }}"
-                                        data-max-credits="{{ $maxCr }}"
-                                        data-max-courses="{{ $maxCo }}"
-                                        data-used-credits="{{ $usedCr }}"
-                                        data-khoa="{{ $khoa }}"
-                                        {{ old('student_id') == $sv->id ? 'selected' : '' }}>
-                                    {{ $sv->student_code }} — {{ $sv->full_name }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-
-                    {{-- Thông tin giới hạn --}}
-                    <div id="limitInfo" class="alert alert-info py-2 mb-3" style="display:none;">
-                        <i class="bi bi-info-circle me-1"></i>
-                        <span id="limitText"></span>
-                    </div>
-
-                    {{-- Giờ đăng ký --}}
-                    <div class="alert alert-light border py-2 mb-3">
-                        <i class="bi bi-clock me-1 text-primary"></i>
-                        <strong>Giờ đăng ký:</strong> 07:00 – 17:00 &nbsp;|&nbsp;
-                        <strong>Hiện tại:</strong> <span id="currentTime">{{ now()->format('H:i:s') }}</span>
-                    </div>
-
+                    @if($student)
+                        <div class="alert alert-info">
+                            {{ $student->student_code }} — {{ $student->full_name }}<br>
+                            Đã dùng {{ $student->courses->sum('credits') }}/{{ $limits['max_credits'] }} tín chỉ.
+                            Tối đa {{ $limits['max_courses_per_reg'] }} môn mỗi lần.
+                        </div>
+                    @else
+                        <div class="alert alert-warning">Tài khoản chưa liên kết hồ sơ sinh viên.</div>
+                    @endif
                     {{-- Chọn học phần --}}
                     <div class="mb-4">
                         <label class="form-label fw-semibold">
@@ -160,7 +129,7 @@
                     </div>
 
                     <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary px-4 py-2">
+                        <button type="submit" @disabled(!$student) class="btn btn-primary px-4 py-2">
                             <i class="bi bi-check-circle me-2"></i>Đăng ký học phần
                         </button>
                         <a href="{{ route('enrollments.index') }}" class="btn btn-outline-secondary px-4 py-2">Hủy</a>
@@ -175,41 +144,6 @@
 
 @section('scripts')
 <script>
-    // Cập nhật đồng hồ
-    function updateClock() {
-        const now = new Date();
-        const h = String(now.getHours()).padStart(2,'0');
-        const m = String(now.getMinutes()).padStart(2,'0');
-        const s = String(now.getSeconds()).padStart(2,'0');
-        document.getElementById('currentTime').textContent = `${h}:${m}:${s}`;
-    }
-    setInterval(updateClock, 1000);
-
-    // Lấy thông tin giới hạn theo sinh viên được chọn
-    const studentSelect = document.getElementById('studentSelect');
-    const limitInfo     = document.getElementById('limitInfo');
-    const limitText     = document.getElementById('limitText');
-
-    function updateLimitInfo() {
-        const opt = studentSelect.options[studentSelect.selectedIndex];
-        if (opt.value) {
-            const maxCr   = opt.dataset.maxCredits;
-            const maxCo   = opt.dataset.maxCourses;
-            const usedCr  = opt.dataset.usedCredits;
-            const khoa    = opt.dataset.khoa;
-            limitText.innerHTML =
-                `<strong>Sinh viên khóa ${khoa}:</strong> ` +
-                `Giới hạn tín chỉ tối đa = ${maxCr} TC (đã đăng ký ${usedCr} TC, còn ${maxCr - usedCr} TC) &nbsp;|&nbsp; ` +
-                `Giới hạn môn/lần = ${maxCo} môn`;
-            limitInfo.style.display = '';
-        } else {
-            limitInfo.style.display = 'none';
-        }
-    }
-
-    studentSelect.addEventListener('change', updateLimitInfo);
-    updateLimitInfo();
-
     // Đếm số môn và tín chỉ đã chọn
     const checkboxes     = document.querySelectorAll('.course-cb');
     const selectedCount  = document.getElementById('selectedCount');

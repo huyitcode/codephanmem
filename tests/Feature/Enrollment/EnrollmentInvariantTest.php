@@ -125,4 +125,18 @@ class EnrollmentInvariantTest extends TestCase
         $resPrereq->assertSessionHas('errors_list');
         $this->assertDatabaseCount('enrollments', 0);
     }
+
+    public function test_students_only_see_and_register_their_own_profile(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 6, 10, 0, 0, 'Asia/Ho_Chi_Minh'));
+        [$user, $student] = $this->createStudentUser();
+        [, $other] = $this->createStudentUser('0170668');
+        $course = Course::create(['course_code'=>'INT101', 'course_name'=>'Python', 'max_seats'=>1, 'credits'=>3]);
+        foreach (['index', 'create'] as $page) {
+            $this->actingAs($user)->get(route('enrollments.'.$page))->assertOk()
+                ->assertSee($student->student_code)->assertDontSee($other->student_code);
+        }
+        $this->post(route('enrollments.store'), ['student_id'=>$other->id, 'course_ids'=>[$course->id]])->assertForbidden();
+        $this->assertDatabaseCount('enrollments', 0);
+    }
 }

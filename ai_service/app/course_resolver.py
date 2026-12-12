@@ -169,7 +169,14 @@ def resolve_courses(
     if use_hybrid and semantic_index is None:
         semantic_index = SemanticCourseIndex(courses)
 
-    clauses = _split_clauses(norm_text)
+    # Protect full names containing conjunctions before splitting multi-course requests.
+    protected = norm_text
+    for course in sorted(courses, key=lambda c: -len(c["normalized_name"])):
+        name = course["normalized_name"]
+        if CONJUNCTION_SPLIT_RE.search(name):
+            protected = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", course["course_code"].lower(), protected)
+    clauses = _split_clauses(protected)
+    rankings = []
 
     resolved_codes: list[str] = []
     candidates_out: list[dict[str, Any]] = []
@@ -227,6 +234,8 @@ def resolve_courses(
             continue
 
         if not use_fuzzy:
+            requires_clarification = True
+            status = "missing"
             continue
 
         cleaned_clause = re.sub(
@@ -236,6 +245,9 @@ def resolve_courses(
         )
         cleaned_clause = re.sub(r"\s+", " ", cleaned_clause).strip()
         if len(cleaned_clause) < 3:
+            if cleaned_clause:
+                requires_clarification = True
+                status = "missing"
             continue
 
         sem_scores = semantic_index.score_all(cleaned_clause) if (use_hybrid and semantic_index) else [0.0] * len(courses)
@@ -266,6 +278,10 @@ def resolve_courses(
         top1_score, top1_course = scored[0]
         top2_score = scored[1][0] if len(scored) > 1 else 0.0
 
+        rankings.append([round(top1_score, 5), round(top2_score, 5)])
+        if top1_score < fuzzy_threshold - 0.15:
+            requires_clarification = True
+            status = "missing"
         if top1_score >= fuzzy_threshold:
             if use_margin and (top1_score - top2_score) < margin_threshold and top2_score >= (fuzzy_threshold - 0.05):
                 requires_clarification = True
@@ -313,6 +329,7 @@ def resolve_courses(
     return {
         "transcript_normalized": norm_text,
         "normalization_trace": trace,
+        "fuzzy_scores": rankings,
         "course_codes": resolved_codes,
         "resolution_status": status,
         "requires_clarification": requires_clarification,

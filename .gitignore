@@ -29,3 +29,6 @@ __pycache__/
 Homestead.json
 Homestead.yaml
 Thumbs.db
+/research/results/
+/research/private/
+/research/manifests/recordings*.jsonl

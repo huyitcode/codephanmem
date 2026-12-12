@@ -293,12 +293,12 @@
 
     cancelPreviewBtn.addEventListener('click', async () => {
         if (!currentActionId) return;
-        await fetch(`/assistant/actions/${currentActionId}/cancel`, {
+        const response = await fetch(`/assistant/actions/${currentActionId}/cancel`, {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
         });
         hidePanels();
-        appendMessage('assistant', 'Đã hủy bản xem trước.');
+        appendMessage('assistant', (await response.json()).reply);
     });
 
     resetBtn.addEventListener('click', async () => {

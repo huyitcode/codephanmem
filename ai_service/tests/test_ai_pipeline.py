@@ -118,7 +118,7 @@ class AiPipelineTest(unittest.TestCase):
     def test_recorder_tasks_and_ece_helper(self):
         tasks = get_speaker_tasks("spk001")
         self.assertEqual(len(tasks), 24)
-        self.assertTrue(tasks[0]["has_audio"])
+        self.assertNotIn("synthetic_tts_demo", [t["consent_scope"] for t in tasks])
         ece = expected_calibration_error([0.9, 0.8], [True, True])
         self.assertGreaterEqual(ece, 0.0)
 

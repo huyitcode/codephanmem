@@ -74,6 +74,8 @@ class AssistantFlowTest extends TestCase
         $confirm2 = $this->actingAs($user)->postJson(route('assistant.confirm', $actionId));
         $confirm2->assertOk()->assertJsonPath('state', 'responded');
         $this->assertDatabaseCount('enrollments', 2);
+        $this->postJson(route('assistant.cancel', $actionId))->assertConflict();
+        $this->assertDatabaseHas('assistant_action_requests', ['id'=>$actionId, 'status'=>'completed']);
     }
 
     public function test_other_user_cannot_confirm_action_request(): void
@@ -199,5 +201,17 @@ class AssistantFlowTest extends TestCase
         $res->assertOk()
             ->assertJsonPath('state', 'responded')
             ->assertJsonCount(1, 'citations');
+    }
+
+    public function test_switching_intent_discards_previous_courses(): void
+    {
+        [$user] = $this->setupStudentAndCourses();
+        Http::fake(['*/v1/understand/text' => Http::response([
+            'intent'=>'check_availability', 'course_codes'=>['INT401'],
+        ])]);
+        $this->actingAs($user)->withSession(['assistant_context'=>[
+            'pending_intent'=>'register_courses', 'resolved_codes'=>['INT201'], 'turns'=>1,
+        ]])->postJson(route('assistant.message'), ['text'=>'INT401 còn chỗ không?'])
+            ->assertOk()->assertSee('INT401')->assertDontSee('INT201')->assertSessionMissing('assistant_context');
     }
 }

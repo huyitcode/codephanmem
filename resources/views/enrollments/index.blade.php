@@ -3,6 +3,9 @@
 @section('title', 'Danh Sách Đăng Ký Học Phần')
 
 @section('content')
+@if(session('success'))
+    <div class="alert alert-success">{{ session('success') }}</div>
+@endif
 @if(session('time_error'))
     <div class="alert alert-danger d-flex align-items-center gap-2 mb-3">
         <i class="bi bi-clock-fill fs-4"></i>
@@ -58,9 +61,9 @@
                             @php
                                 $courses      = $sv->courses;
                                 $totalCredits = $courses->sum('credits');
-                                $khoa         = (int) substr($sv->student_code, -2);
-                                $maxCredits   = (int) floor($khoa / 10) + 15;
-                                $maxCourses   = ($khoa % 3) + 2;
+                                $limits = app(\App\Services\EnrollmentService::class)->getLimitsForStudent($sv);
+                                $maxCredits = $limits['max_credits'];
+                                $maxCourses = $limits['max_courses_per_reg'];
                             @endphp
                             <tr>
                                 <td class="ps-4 text-muted">{{ $i + 1 }}</td>

@@ -61,7 +61,7 @@ def main() -> None:
             rec = json.loads(line)
             clean_path = Path(rec["audio_path"])
             if not clean_path.exists():
-                continue
+                raise FileNotFoundError(clean_path)
             clean, sr = read_wav_int16(clean_path)
             if sr != noise_sr:
                 raise ValueError(f"Sample rate không khớp ({sr} != {noise_sr}): {clean_path}")
@@ -71,6 +71,8 @@ def main() -> None:
             write_wav_int16(noisy_path, noisy, sr)
 
             noisy_rec = dict(rec)
+            for field in ("transcript_asr", "asr_ms", "asr_model"):
+                noisy_rec.pop(field, None)
             noisy_rec["utterance_id"] = f"{rec['utterance_id']}_n10"
             noisy_rec["audio_path"] = str(noisy_path).replace("\\", "/")
             noisy_rec["condition"] = "noise_10db"

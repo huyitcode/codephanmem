@@ -7,7 +7,8 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT_DIR))
 
-from ai_service.app.intent import IntentClassifier
+from ai_service.app.intent import IntentClassifier, INTENT_LABELS
+from research.scripts.validate_manifest import validate_manifest
 
 
 def expected_calibration_error(confidences: list[float], correct: list[bool], n_bins: int = 10) -> float:
@@ -34,11 +35,16 @@ def main() -> None:
     manifest_path = Path(sys.argv[1])
     out_path = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT_DIR / "research" / "results" / "intent_model.joblib"
 
+    errors = validate_manifest(manifest_path, collected=True)
+    if errors:
+        raise ValueError("\n".join(errors[:10]))
     with open(manifest_path, "r", encoding="utf-8") as f:
         records = [json.loads(line) for line in f if line.strip()]
 
     train_recs = [r for r in records if r["split"] == "train"]
-    dev_recs = [r for r in records if r["split"] == "dev"] or train_recs
+    dev_recs = [r for r in records if r["split"] == "dev"]
+    if not dev_recs or {r["intent"] for r in train_recs} != set(INTENT_LABELS):
+        raise ValueError("Cần đủ sáu ý định train và tập dev độc lập")
 
     best_c = 2.0
     best_acc = -1.0
