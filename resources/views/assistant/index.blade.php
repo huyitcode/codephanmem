@@ -36,7 +36,7 @@
                 </div>
             </div>
             <div class="card-body p-4">
-                <div id="chatLog" class="border rounded p-3 mb-3 bg-light" style="min-height:240px; max-height:420px; overflow-y:auto;">
+                <div id="chatLog" aria-live="polite" role="log" class="border rounded p-3 mb-3 bg-light" style="min-height:240px; max-height:420px; overflow-y:auto;">
                     <div class="text-muted small">
                         <i class="bi bi-info-circle me-1"></i>
                         Ví dụ: <em>"Đăng ký cho tôi Cơ sở dữ liệu và Mạng máy tính"</em>,
@@ -68,16 +68,22 @@
                     </div>
                 </div>
 
-                {{-- Điều khiển ghi âm --}}
+                {{-- Điều khiển ghi âm & Accessibility --}}
                 <div class="border rounded p-3 mb-3 bg-white">
-                    <div class="d-flex flex-wrap align-items-center gap-2">
-                        <button type="button" id="recordBtn" class="btn btn-danger">
-                            <i class="bi bi-mic-fill me-1"></i>Bắt đầu nói
-                        </button>
-                        <button type="button" id="stopBtn" class="btn btn-secondary d-none">
-                            <i class="bi bi-stop-fill me-1"></i>Dừng ghi
-                        </button>
-                        <span id="recordStatus" class="small text-muted">Sẵn sàng ghi âm (tối đa 15 giây)</span>
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <button type="button" id="recordBtn" class="btn btn-danger" aria-label="Bắt đầu thu âm bằng giọng nói">
+                                <i class="bi bi-mic-fill me-1"></i>Bắt đầu nói (Space)
+                            </button>
+                            <button type="button" id="stopBtn" class="btn btn-secondary d-none" aria-label="Dừng thu âm">
+                                <i class="bi bi-stop-fill me-1"></i>Dừng ghi
+                            </button>
+                            <span id="recordStatus" class="small text-muted">Sẵn sàng ghi âm (tối đa 15 giây)</span>
+                        </div>
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" id="ttsToggle">
+                            <label class="form-check-label small" for="ttsToggle">Đọc phản hồi (TTS)</label>
+                        </div>
                     </div>
                     <div id="audioPreviewWrap" class="mt-2 d-none">
                         <audio id="audioPlayback" controls class="w-100" style="height:36px;"></audio>
@@ -171,6 +177,7 @@
     const sendAudioBtn = document.getElementById('sendAudioBtn');
 
     let currentActionId = null;
+    let lastAsrTranscript = null;
     let mediaRecorder = null;
     let audioChunks = [];
     let recordedBlob = null;
@@ -202,6 +209,7 @@
         hidePanels();
         if (data.transcript_raw && !textInput.value) {
             textInput.value = data.transcript_raw;
+            lastAsrTranscript = data.transcript_raw;
         }
         let extra = '';
         if (data.transcript_raw) {
@@ -215,6 +223,11 @@
             extra += `<div class="mt-1"><a href="${data.fallback_url}" class="btn btn-sm btn-outline-primary">Mở form đăng ký thường</a></div>`;
         }
         appendMessage('assistant', data.reply || 'Không có phản hồi.', extra);
+
+        const ttsToggle = document.getElementById('ttsToggle');
+        if (ttsToggle && ttsToggle.checked && data.reply) {
+            playTts(data.reply);
+        }
 
         if (data.state === 'clarifying' && Array.isArray(data.candidates) && data.candidates.length > 0) {
             clarifyBox.classList.remove('d-none');
@@ -264,13 +277,42 @@
         }
     }
 
+    async function playTts(text) {
+        try {
+            const res = await fetch('{{ route("assistant.tts") }}', {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': csrf, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text }),
+            });
+            if (!res.ok) return;
+            const blob = await res.blob();
+            new Audio(URL.createObjectURL(blob)).play().catch(() => {});
+        } catch {}
+    }
+
     textForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const text = textInput.value.trim();
         if (!text) return;
+        if (lastAsrTranscript && lastAsrTranscript !== text) {
+            fetch('{{ route("assistant.correction") }}', {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': csrf, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ transcript_raw: lastAsrTranscript, transcript_corrected: text }),
+            }).catch(() => {});
+        }
+        lastAsrTranscript = null;
         appendMessage('user', text);
         textInput.value = '';
         sendMessage({ text });
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
+            e.preventDefault();
+            if (mediaRecorder?.state === 'recording') stopBtn.click();
+            else recordBtn.click();
+        }
     });
 
     confirmBtn.addEventListener('click', async () => {

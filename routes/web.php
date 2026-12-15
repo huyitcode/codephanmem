@@ -29,9 +29,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/assistant/actions/{id}/confirm', [AssistantController::class, 'confirm'])->name('assistant.confirm');
     Route::post('/assistant/actions/{id}/cancel', [AssistantController::class, 'cancel'])->name('assistant.cancel');
     Route::post('/assistant/reset', [AssistantController::class, 'reset'])->name('assistant.reset');
+    Route::post('/assistant/tts', [AssistantController::class, 'tts'])->name('assistant.tts');
+    Route::post('/assistant/correction', [AssistantController::class, 'logCorrection'])->name('assistant.correction');
 
     // Quản trị & Cố vấn học tập (RBAC)
     Route::middleware('role:advisor,admin')->prefix('admin')->name('admin.')->group(function () {
+        Route::get('/dashboard', [SemesterAdminController::class, 'dashboard'])->name('dashboard');
         Route::get('/semesters', [SemesterAdminController::class, 'index'])->name('semesters.index');
         Route::post('/semesters', [SemesterAdminController::class, 'storeSemester'])->name('semesters.store');
         Route::post('/semesters/{semester}/toggle', [SemesterAdminController::class, 'toggleRegistration'])->name('semesters.toggle');

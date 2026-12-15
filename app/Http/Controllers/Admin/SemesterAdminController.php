@@ -5,10 +5,20 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Course;
 use App\Models\Semester;
+use App\Models\Waitlist;
 use Illuminate\Http\Request;
 
 class SemesterAdminController extends Controller
 {
+    public function dashboard()
+    {
+        $semesters = Semester::withCount('sections')->orderByDesc('id')->get();
+        $courses = Course::withCount('enrollments')->orderBy('course_code')->get();
+        $waitlistCount = Waitlist::where('status', 'waiting')->count();
+
+        return view('admin.dashboard', compact('semesters', 'courses', 'waitlistCount'));
+    }
+
     public function index()
     {
         $semesters = Semester::withCount('sections')->orderByDesc('id')->get();

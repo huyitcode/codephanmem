@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AssistantActionRequest;
 use App\Models\AssistantEvent;
 use App\Models\Course;
+use App\Models\StudentTranscript;
 use App\Services\EnrollmentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -211,6 +212,25 @@ class AssistantController extends Controller
             if (!$sinhVien || (int) $sinhVien->id !== (int) $actionRequest->student_id) {
                 return ['http_status' => 403, 'body' => ['state' => 'failed', 'reply' => 'Hồ sơ sinh viên đã thay đổi.']];
             }
+
+            if ($actionRequest->action_type === 'drop_course') {
+                $courseId = $actionRequest->course_ids[0] ?? null;
+                $dropRes = $courseId ? $this->enrollmentService->dropCourseAndPromoteWaitlist($sinhVien, (int) $courseId) : ['ok' => false, 'message' => 'Thiếu mã học phần.'];
+                if (!$dropRes['ok']) {
+                    $body = ['state' => 'failed', 'reply' => $dropRes['message'] ?? 'Không thể hủy học phần.'];
+                    $actionRequest->update(['status' => 'failed', 'result_payload' => $body]);
+                    return ['http_status' => 422, 'body' => $body];
+                }
+                $promoMsg = !empty($dropRes['promoted_student_id']) ? ' Sinh viên đầu hàng đợi đã được tự động đôn vào lớp.' : '';
+                $body = [
+                    'state' => 'responded',
+                    'reply' => 'Đã hủy đăng ký học phần thành công.' . $promoMsg,
+                    'dropped_course_id' => $courseId,
+                ];
+                $actionRequest->update(['status' => 'completed', 'result_payload' => $body]);
+                return ['http_status' => 200, 'body' => $body];
+            }
+
             $result = $this->enrollmentService->registerAllOrNothing($sinhVien, $actionRequest->course_ids);
 
             if (!$result['ok']) {
@@ -271,6 +291,38 @@ class AssistantController extends Controller
     {
         $request->session()->forget('assistant_context');
         return response()->json(['state' => 'idle', 'reply' => 'Đã đặt lại hội thoại.']);
+    }
+
+    public function tts(Request $request)
+    {
+        $data = $request->validate(['text' => ['required', 'string', 'max:600']]);
+        $baseUrl = rtrim((string) config('registration.assistant.ai_service_url'), '/');
+        try {
+            $res = Http::timeout(15)->post("{$baseUrl}/v1/tts", ['text' => $data['text']]);
+            if (!$res->successful()) {
+                return response()->json(['message' => 'TTS không khả dụng.'], 503);
+            }
+            return response($res->body(), 200, ['Content-Type' => 'audio/mpeg']);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'TTS không khả dụng.'], 503);
+        }
+    }
+
+    public function logCorrection(Request $request)
+    {
+        $data = $request->validate([
+            'transcript_raw' => ['required', 'string', 'max:500'],
+            'transcript_corrected' => ['required', 'string', 'max:500'],
+            'intent' => ['nullable', 'string', 'max:50'],
+            'course_codes' => ['nullable', 'array'],
+        ]);
+        $baseUrl = rtrim((string) config('registration.assistant.ai_service_url'), '/');
+        try {
+            $res = Http::timeout(10)->post("{$baseUrl}/v1/active-learning/correction", $data);
+            return response()->json($res->successful() ? $res->json() : ['status' => 'queued_locally']);
+        } catch (\Throwable $e) {
+            return response()->json(['status' => 'skipped']);
+        }
     }
 
     private function dispatchIntent(string $intent, array $courseCodes, $sinhVien, int $userId, array $aiResult): array
@@ -388,8 +440,86 @@ class AssistantController extends Controller
                     'reply' => $window['message'],
                 ];
 
+            case 'drop_course':
+                $courses = Course::whereIn('course_code', $courseCodes)->get();
+                if ($courses->isEmpty()) {
+                    return $base + ['state' => 'failed', 'reply' => 'Vui lòng nêu rõ tên hoặc mã học phần bạn muốn hủy.'];
+                }
+                $targetCourse = $courses->first();
+                $ttl = (int) config('registration.assistant.preview_ttl_minutes', 5);
+                $expiresAt = now()->addMinutes($ttl);
+                $actionRequest = AssistantActionRequest::create([
+                    'user_id' => $userId,
+                    'student_id' => $sinhVien->id,
+                    'action_type' => 'drop_course',
+                    'course_codes' => [$targetCourse->course_code],
+                    'course_ids' => [$targetCourse->id],
+                    'payload_hash' => hash('sha256', "drop:{$userId}:{$targetCourse->id}"),
+                    'status' => 'preview_ready',
+                    'expires_at' => $expiresAt,
+                ]);
+                return $base + [
+                    'state' => 'preview_ready',
+                    'reply' => "Bạn muốn hủy học phần {$targetCourse->course_name} ({$targetCourse->course_code})? Vui lòng bấm Xác nhận.",
+                    'action_request_id' => $actionRequest->id,
+                    'expires_at' => $expiresAt->toIso8601String(),
+                    'preview' => [
+                        'courses' => [[
+                            'id' => $targetCourse->id,
+                            'course_code' => $targetCourse->course_code,
+                            'course_name' => $targetCourse->course_name,
+                            'credits' => $targetCourse->credits,
+                        ]],
+                        'current_credits' => (int) $sinhVien->courses()->sum('credits'),
+                        'new_credits' => -$targetCourse->credits,
+                        'total_after' => max(0, (int) $sinhVien->courses()->sum('credits') - $targetCourse->credits),
+                        'max_credits' => $this->enrollmentService->getLimitsForStudent($sinhVien)['max_credits'],
+                    ],
+                ];
+
+            case 'recommend_courses':
+                $passedCodes = StudentTranscript::where('student_id', $sinhVien->id)
+                    ->where('passed', true)
+                    ->with('course')
+                    ->get()
+                    ->pluck('course.course_code')
+                    ->filter()
+                    ->values()
+                    ->all();
+                $enrolledCodes = $sinhVien->courses()->pluck('course_code')->all();
+                $prereqs = Course::with('prerequisites')->get()
+                    ->filter(fn($c) => $c->prerequisites->isNotEmpty())
+                    ->mapWithKeys(fn($c) => [$c->course_code => $c->prerequisites->pluck('course_code')->all()])
+                    ->all();
+
+                $limits = $this->enrollmentService->getLimitsForStudent($sinhVien);
+                $solveRes = $this->callScheduleSolver([
+                    'passed_codes' => $passedCodes,
+                    'enrolled_codes' => $enrolledCodes,
+                    'focus_query' => $aiResult['transcript_raw'] ?? '',
+                    'max_credits' => max(3, $limits['max_credits'] - (int) $sinhVien->courses()->sum('credits')),
+                    'max_courses' => $limits['max_courses_per_reg'],
+                    'prerequisites' => $prereqs,
+                ]);
+                $plan = $solveRes['plans'][0] ?? null;
+                if (!$plan || empty($plan['courses'])) {
+                    return $base + ['state' => 'responded', 'reply' => 'Hiện chưa có tổ hợp môn phù hợp với điều kiện tiên quyết và tín chỉ còn lại.'];
+                }
+                $list = collect($plan['courses'])->map(fn($c) => "{$c['course_code']} ({$c['course_name']}, {$c['credits']} TC)")->implode(', ');
+                return $base + [
+                    'state' => 'responded',
+                    'reply' => "Gợi ý lộ trình phù hợp ({$plan['total_credits']} TC, không trùng lịch & đủ tiên quyết): {$list}.",
+                    'recommended_plan' => $plan,
+                ];
+
             default:
                 $queryText = $aiResult['transcript_raw'] ?? '';
+                if (preg_match('/(gợi ý|nên học|lộ trình)/iu', $queryText)) {
+                    return $this->dispatchIntent('recommend_courses', $courseCodes, $sinhVien, $userId, $aiResult);
+                }
+                if (preg_match('/(hủy môn|bỏ môn|rút môn)/iu', $queryText) && !empty($courseCodes)) {
+                    return $this->dispatchIntent('drop_course', $courseCodes, $sinhVien, $userId, $aiResult);
+                }
                 $ragRes = $this->callRagService($queryText);
                 if ($ragRes && empty($ragRes['abstained'])) {
                     return $base + [
@@ -452,6 +582,18 @@ class AssistantController extends Controller
             return ['ok' => true, 'data' => $data];
         } catch (\Throwable $e) {
             return ['ok' => false, 'message' => 'Không kết nối được dịch vụ AI. Bạn vẫn có thể sử dụng form đăng ký thông thường.'];
+        }
+    }
+
+    private function callScheduleSolver(array $payload): ?array
+    {
+        $baseUrl = rtrim((string) config('registration.assistant.ai_service_url'), '/');
+        $timeout = (int) config('registration.assistant.ai_service_timeout', 30);
+        try {
+            $res = Http::timeout($timeout)->post("{$baseUrl}/v1/schedule/solve", $payload);
+            return $res->successful() ? $res->json() : null;
+        } catch (\Throwable $e) {
+            return null;
         }
     }
 

@@ -24,16 +24,14 @@ services:
       PIPELINE_MODE: P+Hybrid
       ASR_MODEL_SIZE: base
     ports:
-      - "127.0.0.1:8001:8001"
+      - "8001:8001"
     volumes:
       - ./research:/app/research
 
   web:
-    image: php:8.2-cli
-    working_dir: /var/www/html
-    command: php artisan serve --host=0.0.0.0 --port=8000
-    ports:
-      - "8000:8000"
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
     volumes:
       - ./:/var/www/html
     environment:
@@ -43,12 +41,24 @@ services:
       DB_DATABASE: course_registration
       DB_USERNAME: laravel
       DB_PASSWORD: secret
+      CACHE_STORE: redis
+      SESSION_DRIVER: redis
       REDIS_HOST: redis
       AI_SERVICE_URL: http://ai_service:8001
     depends_on:
       - mysql
       - redis
       - ai_service
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "8000:80"
+    volumes:
+      - ./:/var/www/html
+      - ./docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - web
 
 volumes:
   mysql_data:

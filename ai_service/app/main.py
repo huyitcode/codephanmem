@@ -10,12 +10,14 @@ from pydantic import BaseModel
 from .active_learning import log_correction
 from .asr import AsrEngine
 from .catalog import load_catalog
+from .constrained_slm import ConstrainedSlmAdapter
 from .course_resolver import resolve_courses
 from .intent import IntentClassifier
 from .joint_slu import JointMultiIntentSlu
 from .rag import RegulationRagEngine
 from .recommender import CourseRecommender
 from .recorder import router as recorder_router
+from .schedule_solver import ScheduleSolver
 from .streaming_voice import synthesize_vietnamese_mp3
 
 MODEL_PATH = Path(os.getenv("INTENT_MODEL_PATH", Path(__file__).resolve().parents[2] / "research" / "results" / "intent_model.joblib"))
@@ -31,6 +33,8 @@ asr_engine = AsrEngine(model_size=ASR_MODEL_SIZE)
 rag_engine = RegulationRagEngine()
 joint_slu = JointMultiIntentSlu(catalog_data, intent_clf)
 recommender = CourseRecommender(catalog_data)
+schedule_solver = ScheduleSolver(catalog_data)
+slm_adapter = ConstrainedSlmAdapter(catalog_data)
 
 
 class RagQueryRequest(BaseModel):
@@ -49,6 +53,21 @@ class RecommendRequest(BaseModel):
     focus_query: str = ""
     max_credits: int = 18
     top_k: int = 5
+
+
+class ScheduleSolveRequest(BaseModel):
+    passed_codes: list[str] = []
+    enrolled_codes: list[str] = []
+    avoid_slots: list[str] = []
+    focus_query: str = ""
+    max_credits: int = 18
+    max_courses: int = 5
+    top_n_plans: int = 3
+    prerequisites: dict[str, list[str]] = {}
+
+
+class SlmValidateRequest(BaseModel):
+    raw_output: dict[str, Any]
 
 
 class TtsRequest(BaseModel):
@@ -146,6 +165,25 @@ def recommend_courses(req: RecommendRequest) -> dict[str, Any]:
         max_credits=req.max_credits,
         top_k=req.top_k,
     )
+
+
+@app.post("/v1/schedule/solve")
+def solve_schedule(req: ScheduleSolveRequest) -> dict[str, Any]:
+    solver = ScheduleSolver(catalog_data, prerequisites=req.prerequisites) if req.prerequisites else schedule_solver
+    return solver.solve(
+        passed_codes=req.passed_codes,
+        enrolled_codes=req.enrolled_codes,
+        avoid_slots=req.avoid_slots,
+        focus_query=req.focus_query,
+        max_credits=req.max_credits,
+        max_courses=req.max_courses,
+        top_n_plans=req.top_n_plans,
+    )
+
+
+@app.post("/v1/slm/validate")
+def validate_slm_output(req: SlmValidateRequest) -> dict[str, Any]:
+    return slm_adapter.validate_structured_output(req.raw_output)
 
 
 @app.post("/v1/tts")

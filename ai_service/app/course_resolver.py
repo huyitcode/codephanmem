@@ -6,7 +6,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 from .catalog import normalize_text
-from .phonetic_vi import phonetic_similarity
+from .phonetic_vi import normalize_cross_lingual, phonetic_similarity
 
 try:
     from rapidfuzz import fuzz
@@ -162,6 +162,8 @@ def resolve_courses(
     norm_raw = normalize_text(transcript_raw)
     if use_contextual_norm:
         norm_text, trace = normalize_code_in_context(transcript_raw, catalog)
+        if use_hybrid:
+            norm_text = normalize_cross_lingual(norm_text)
     else:
         norm_text, trace = norm_raw, []
 
